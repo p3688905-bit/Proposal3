@@ -1,0 +1,997 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<title>企畫書寫作作業產生器（整合完整版）</title>
+
+<!-- 甘特圖轉圖片 -->
+<script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+
+<style>
+body{
+    font-family:"Microsoft JhengHei",sans-serif;
+    margin:40px;
+    background:#f4f6f8;
+}
+h1{text-align:center;}
+.section{
+    background:white;
+    padding:20px;
+    margin-bottom:20px;
+    border-radius:10px;
+    box-shadow:0 2px 8px rgba(0,0,0,0.1);
+}
+label{display:block;margin-top:10px;font-weight:bold;}
+input, textarea{
+    width:100%;
+    padding:6px;
+    margin-top:5px;
+    border:1px solid #ddd;
+    border-radius:4px;
+    box-sizing:border-box;
+}
+button{
+    margin-top:15px;
+    padding:8px 15px;
+    background:#007acc;
+    color:white;
+    border:none;
+    border-radius:5px;
+    cursor:pointer;
+    transition:background 0.3s;
+}
+button:hover{
+    background:#005fa3;
+}
+table{width:100%;border-collapse:collapse;margin-top:10px;}
+table,th,td{border:1px solid #999;padding:6px;}
+th{background:#f0f0f0;}
+#ganttContainer{
+    position:relative;
+    margin-top:20px;
+    border:1px solid #ccc;
+    padding-top:30px;
+    background:white;
+    overflow-x:auto;
+}
+.week-label{
+    position:absolute;
+    top:0;
+    font-size:12px;
+    border-left:1px solid #ddd;
+    height:100%;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    background:#f8f8f8;
+}
+.task-bar{
+    position:absolute;
+    height:28px;
+    background:#4caf50;
+    color:white;
+    font-size:12px;
+    border-radius:4px;
+    padding-left:4px;
+    display:flex;
+    align-items:center;
+    white-space:nowrap;
+    overflow:hidden;
+    text-overflow:ellipsis;
+}
+/* 負責人標籤樣式 */
+.responsible-tag {
+    background: rgba(0,0,0,0.15);
+    padding:2px 4px;
+    border-radius:3px;
+    margin-left:6px;
+    font-size:11px;
+}
+/* 日期標籤樣式 */
+.date-tag {
+    background: rgba(255,255,255,0.2);
+    padding:1px 3px;
+    border-radius:2px;
+    margin-left:4px;
+    font-size:10px;
+}
+.warning{
+    color:red;
+    font-weight:bold;
+    margin-top:10px;
+    display:block;
+}
+/* 區塊標題樣式 */
+.section h2{
+    color:#007acc;
+    border-bottom:2px solid #eee;
+    padding-bottom:8px;
+}
+/* 按鈕群組 */
+.btn-group{
+    display:flex;
+    gap:10px;
+    flex-wrap:wrap;
+}
+/* 清空按鈕樣式 */
+.clear-btn{
+    background:#f44336;
+}
+.clear-btn:hover{
+    background:#d32f2f;
+}
+/* 封面資訊區樣式 */
+.cover-info {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap:15px;
+}
+.cover-info .form-group {
+    margin-bottom:0;
+}
+/* 甘特圖任務列表樣式 */
+#ganttTaskList {
+    margin-top:15px;
+    font-size:12px;
+    color:#666;
+}
+#ganttTaskList table {
+    font-size:12px;
+}
+/* 學期開始日期設定區樣式 */
+.semester-date {
+    background:#f9f9f9;
+    padding:10px;
+    border-radius:5px;
+    margin-bottom:15px;
+    display:flex;
+    flex-wrap:wrap;
+    gap:10px;
+    align-items:center;
+}
+.semester-date label {
+    margin-top:0;
+    font-weight:normal;
+}
+.semester-date input {
+    width:auto;
+    min-width:200px;
+}
+/* 暫存按鈕樣式 */
+.save-btn{
+    background:#4CAF50;
+}
+.save-btn:hover{
+    background:#388E3C;
+}
+.load-btn{
+    background:#FF9800;
+}
+.load-btn:hover{
+    background:#F57C00;
+}
+/* 暫存提示樣式 */
+.save-hint{
+    color:#4CAF50;
+    font-size:12px;
+    margin-top:8px;
+    display:none;
+}
+</style>
+</head>
+
+<body>
+
+<h1>企畫書寫作作業產生器（整合完整版）</h1>
+
+<!-- 封面資訊區塊 -->
+<div class="section">
+<h2>📑 封面基本資訊</h2>
+<div class="cover-info">
+    <div class="form-group">
+        <label>計畫名稱</label>
+        <input id="coverTitle" placeholder="請輸入完整的計畫名稱（與企畫主題一致）">
+    </div>
+    <div class="form-group">
+        <label>姓名</label>
+        <input id="coverName" placeholder="請輸入你的姓名">
+    </div>
+    <div class="form-group">
+        <label>系級</label>
+        <input id="coverDept" placeholder="例如：企管系四年甲班、資工系三年乙班">
+    </div>
+    <div class="form-group">
+        <label>學號</label>
+        <input id="coverId" placeholder="請輸入你的學號">
+    </div>
+    <div class="form-group">
+        <label>指導老師（選填）</label>
+        <input id="coverTeacher" placeholder="請輸入指導老師姓名">
+    </div>
+    <div class="form-group">
+        <label>提交日期（選填）</label>
+        <input id="coverDate" type="date" placeholder="請選擇提交日期">
+    </div>
+</div>
+</div>
+
+<!-- 基本架構區塊（移除5W2H1E和英文） -->
+<div class="section">
+<h2>📌 基本架構</h2>
+<label>企畫主題</label><input id="title" placeholder="請輸入企畫的完整主題">
+<label>企畫目的與內容</label><textarea id="what" rows="4" placeholder="說明企畫的核心目的、主要內容與執行重點"></textarea>
+<label>企畫緣由與背景</label><textarea id="why" rows="4" placeholder="說明為何提出此企畫、當前背景與問題點"></textarea>
+<label>目標對象與參與人員</label><input id="who" placeholder="例如：國中一年級學生、活動籌備小組（張三、李四）">
+<label>執行地點</label><input id="where" placeholder="例如：學校禮堂、線上Google Meet、校園操場">
+<label>執行時間與期程</label><input id="when" placeholder="例如：113年10月1日至113年10月30日，每週五放學後">
+<label>執行方式與策略</label><textarea id="how" rows="4" placeholder="說明企畫的執行步驟、方法、分工與執行策略"></textarea>
+<label>預算總額</label><input type="number" id="budgetTotal" placeholder="請輸入預算總金額" readonly>
+<label>預期效益與成果</label><textarea id="effect" rows="4" placeholder="說明企畫執行後預期達成的效益、成果與評估指標"></textarea>
+</div>
+
+<!-- 工作分配表 -->
+<div class="section">
+<h2>👥 工作分配表</h2>
+<label>成員姓名</label><input id="member" placeholder="請輸入成員姓名">
+<label>負責工作</label><input id="work" placeholder="請輸入該成員負責的具體工作內容">
+<div class="btn-group">
+    <button onclick="addMember()">新增成員</button>
+    <button class="clear-btn" onclick="clearMemberTable()">清空表格</button>
+</div>
+<table id="memberTable">
+    <tr><th>成員</th><th>負責工作</th></tr>
+</table>
+</div>
+
+<!-- 經費預算表 -->
+<div class="section">
+<h2>💰 經費預算表（自動加總）</h2>
+<label>項目名稱</label><input id="item" placeholder="例如：獎品、場地佈置、講師費">
+<label>金額（元）</label><input type="number" id="amount" placeholder="請輸入金額數字">
+<div class="btn-group">
+    <button onclick="addBudget()">新增項目</button>
+    <button class="clear-btn" onclick="clearBudgetTable()">清空表格</button>
+</div>
+<table id="budgetTable">
+    <tr><th>項目</th><th>金額（元）</th></tr>
+</table>
+<h3>預算總額：<span id="totalBudget">0</span> 元</h3>
+</div>
+
+<!-- 甘特圖區塊（新增日期功能） -->
+<div class="section">
+<h2>📅 甘特圖（工作進度表）</h2>
+
+<!-- 學期開始日期設定 -->
+<div class="semester-date">
+    <label>學期開始日期：</label>
+    <input type="date" id="semesterStartDate" required value="2024-09-02">
+    <span style="color:#666;font-size:12px;">※ 設定後自動計算每週對應日期</span>
+</div>
+
+<label>任務名稱</label><input id="taskName" placeholder="例如：企畫構思、物料採購、活動執行">
+<label>負責人</label><input id="taskResponsible" placeholder="例如：張三、李四、王五">
+<label>開始週次（1-16）</label><input type="number" id="startWeek" min="1" max="16" placeholder="請輸入數字1-16">
+<label>持續週數</label><input type="number" id="duration" min="1" max="16" placeholder="請輸入數字1-16">
+
+<div class="btn-group">
+    <button onclick="addTask()">新增任務</button>
+    <button class="clear-btn" onclick="clearGantt()">清空甘特圖</button>
+</div>
+
+<!-- 甘特圖任務列表（文字版，包含日期） -->
+<div id="ganttTaskList">
+    <table id="taskTable">
+        <tr>
+            <th>任務名稱</th>
+            <th>負責人</th>
+            <th>開始週次</th>
+            <th>持續週數</th>
+            <th>結束週次</th>
+            <th>開始日期</th>
+            <th>結束日期</th>
+        </tr>
+    </table>
+</div>
+
+<div id="ganttContainer" style="height:400px;"></div>
+</div>
+
+<!-- 匯出與暫存區塊 -->
+<div class="section">
+    <div class="btn-group">
+        <button onclick="exportWord()">📄 匯出 Word 檔</button>
+        <button class="save-btn" onclick="saveTempData()">💾 手動儲存暫存</button>
+        <button class="load-btn" onclick="loadTempData()">📤 載入暫存資料</button>
+        <button class="clear-btn" onclick="clearTempData()">🗑 清除暫存資料</button>
+    </div>
+    <span id="saveHint" class="save-hint">✅ 暫存已儲存！</span>
+    <p id="warningMsg" class="warning"></p>
+</div>
+
+<script>
+// 全域變數
+let totalBudget = 0;
+let taskCount = 0;
+const weekWidth = 60;
+const maxWeeks = 16;
+// 儲存甘特圖任務資訊（包含負責人與日期）
+let ganttTasks = [];
+// 暫存提示定時器
+let saveHintTimer = null;
+
+// 頁面載入時建立甘特圖時間軸 + 檢查是否有暫存
+window.onload = function(){
+    createWeekAxis();
+    // 頁面載入時自動嘗試載入暫存（可選）
+    // loadTempData();
+}
+
+// 監聽表單輸入變更，自動儲存暫存
+document.addEventListener('input', function(e) {
+    // 排除按鈕、表格等非表單輸入元素
+    if(['INPUT', 'TEXTAREA'].includes(e.target.tagName)) {
+        autoSaveTempData();
+    }
+});
+
+// 顯示暫存提示
+function showSaveHint() {
+    clearTimeout(saveHintTimer);
+    const hint = document.getElementById('saveHint');
+    hint.style.display = 'block';
+    saveHintTimer = setTimeout(() => {
+        hint.style.display = 'none';
+    }, 2000);
+}
+
+// 自動儲存暫存（延遲執行，避免過度儲存）
+function autoSaveTempData() {
+    clearTimeout(window.autoSaveTimer);
+    window.autoSaveTimer = setTimeout(() => {
+        saveTempData(false); // 不顯示提示
+    }, 1000);
+}
+
+// 儲存暫存資料
+function saveTempData(showHint = true) {
+    try {
+        // 收集封面資訊
+        const coverData = {
+            coverTitle: document.getElementById('coverTitle').value,
+            coverName: document.getElementById('coverName').value,
+            coverDept: document.getElementById('coverDept').value,
+            coverId: document.getElementById('coverId').value,
+            coverTeacher: document.getElementById('coverTeacher').value,
+            coverDate: document.getElementById('coverDate').value
+        };
+
+        // 收集基本架構
+        const basicData = {
+            title: document.getElementById('title').value,
+            what: document.getElementById('what').value,
+            why: document.getElementById('why').value,
+            who: document.getElementById('who').value,
+            where: document.getElementById('where').value,
+            when: document.getElementById('when').value,
+            how: document.getElementById('how').value,
+            budgetTotal: document.getElementById('budgetTotal').value,
+            effect: document.getElementById('effect').value
+        };
+
+        // 收集工作分配表
+        const memberData = [];
+        const memberTable = document.getElementById('memberTable');
+        for (let i = 1; i < memberTable.rows.length; i++) {
+            const row = memberTable.rows[i];
+            memberData.push({
+                name: row.cells[0].innerText,
+                work: row.cells[1].innerText
+            });
+        }
+
+        // 收集預算表
+        const budgetData = [];
+        const budgetTable = document.getElementById('budgetTable');
+        for (let i = 1; i < budgetTable.rows.length; i++) {
+            const row = budgetTable.rows[i];
+            budgetData.push({
+                item: row.cells[0].innerText,
+                amount: parseInt(row.cells[1].innerText.replace(/,/g, '')) || 0
+            });
+        }
+
+        // 收集甘特圖相關
+        const ganttData = {
+            semesterStartDate: document.getElementById('semesterStartDate').value,
+            tasks: ganttTasks,
+            taskCount: taskCount
+        };
+
+        // 整合所有資料
+        const tempData = {
+            coverData,
+            basicData,
+            memberData,
+            budgetData,
+            ganttData,
+            totalBudget: totalBudget,
+            saveTime: new Date().toLocaleString()
+        };
+
+        // 儲存到localStorage
+        localStorage.setItem('planGeneratorTempData', JSON.stringify(tempData));
+        
+        if (showHint) {
+            showSaveHint();
+        }
+    } catch (error) {
+        console.error('儲存暫存失敗：', error);
+        document.getElementById('warningMsg').innerText = '⚠ 暫存儲存失敗：' + error.message;
+    }
+}
+
+// 載入暫存資料
+function loadTempData() {
+    try {
+        const tempData = JSON.parse(localStorage.getItem('planGeneratorTempData'));
+        if (!tempData) {
+            alert('📭 目前沒有暫存資料！');
+            return;
+        }
+
+        // 還原封面資訊
+        document.getElementById('coverTitle').value = tempData.coverData.coverTitle || '';
+        document.getElementById('coverName').value = tempData.coverData.coverName || '';
+        document.getElementById('coverDept').value = tempData.coverData.coverDept || '';
+        document.getElementById('coverId').value = tempData.coverData.coverId || '';
+        document.getElementById('coverTeacher').value = tempData.coverData.coverTeacher || '';
+        document.getElementById('coverDate').value = tempData.coverData.coverDate || '';
+
+        // 還原基本架構
+        document.getElementById('title').value = tempData.basicData.title || '';
+        document.getElementById('what').value = tempData.basicData.what || '';
+        document.getElementById('why').value = tempData.basicData.why || '';
+        document.getElementById('who').value = tempData.basicData.who || '';
+        document.getElementById('where').value = tempData.basicData.where || '';
+        document.getElementById('when').value = tempData.basicData.when || '';
+        document.getElementById('how').value = tempData.basicData.how || '';
+        document.getElementById('budgetTotal').value = tempData.basicData.budgetTotal || '';
+        document.getElementById('effect').value = tempData.basicData.effect || '';
+
+        // 還原工作分配表
+        clearMemberTable();
+        tempData.memberData.forEach(item => {
+            if (item.name && item.work) {
+                document.getElementById('member').value = item.name;
+                document.getElementById('work').value = item.work;
+                addMember();
+            }
+        });
+
+        // 還原預算表
+        clearBudgetTable();
+        totalBudget = tempData.totalBudget || 0;
+        document.getElementById('totalBudget').innerText = totalBudget;
+        document.getElementById('budgetTotal').value = totalBudget;
+        
+        tempData.budgetData.forEach(item => {
+            if (item.item && !isNaN(item.amount)) {
+                document.getElementById('item').value = item.item;
+                document.getElementById('amount').value = item.amount;
+                addBudget();
+            }
+        });
+
+        // 還原甘特圖
+        document.getElementById('semesterStartDate').value = tempData.ganttData.semesterStartDate || '2024-09-02';
+        createWeekAxis(); // 重建時間軸
+        clearGantt(); // 清空現有甘特圖
+        
+        ganttTasks = tempData.ganttData.tasks || [];
+        taskCount = tempData.ganttData.taskCount || 0;
+
+        // 重新建立甘特圖任務條和表格
+        ganttTasks.forEach((task, index) => {
+            // 重建任務條
+            let bar = document.createElement("div");
+            bar.className = "task-bar";
+            bar.style.left = ((task.start-1)*weekWidth) + "px";
+            bar.style.top = (40 + index*35) + "px";
+            bar.style.width = (task.duration*weekWidth) + "px";
+            bar.innerHTML = `${task.name} <span class="responsible-tag">${task.responsible}</span> <span class="date-tag">${task.startDate}-${task.endDate}</span>`;
+            document.getElementById("ganttContainer").appendChild(bar);
+            
+            // 重建任務列表表格
+            let taskTable = document.getElementById("taskTable");
+            let row = taskTable.insertRow();
+            row.insertCell(0).innerText = task.name;
+            row.insertCell(1).innerText = task.responsible;
+            row.insertCell(2).innerText = task.start;
+            row.insertCell(3).innerText = task.duration;
+            row.insertCell(4).innerText = task.end;
+            row.insertCell(5).innerText = task.startDate;
+            row.insertCell(6).innerText = task.endDate;
+        });
+
+        showSaveHint();
+        alert(`✅ 成功載入暫存資料！\n（最後儲存時間：${tempData.saveTime}）`);
+    } catch (error) {
+        console.error('載入暫存失敗：', error);
+        document.getElementById('warningMsg').innerText = '⚠ 暫存載入失敗：' + error.message;
+    }
+}
+
+// 清除暫存資料
+function clearTempData() {
+    if (confirm('❓ 確定要清除所有暫存資料嗎？此操作無法復原！')) {
+        localStorage.removeItem('planGeneratorTempData');
+        alert('🗑 暫存資料已清除！');
+        document.getElementById('warningMsg').innerText = '';
+    }
+}
+
+// 計算指定週次對應的日期
+function getWeekDate(weekNum) {
+    const startDate = new Date(document.getElementById("semesterStartDate").value);
+    // 計算該週的星期一日期（假設學期開始日為星期一）
+    const weekDate = new Date(startDate);
+    weekDate.setDate(startDate.getDate() + (weekNum - 1) * 7);
+    
+    // 格式化日期為 YYYY-MM-DD
+    return weekDate.toISOString().split('T')[0];
+}
+
+// 格式化日期為 民國年/月/日
+function formatTaiwanDate(dateStr) {
+    const date = new Date(dateStr);
+    const year = date.getFullYear() - 1911; // 轉換為民國年
+    const month = date.getMonth() + 1;
+    const day = date.getDate();
+    return `${year}/${month.toString().padStart(2, '0')}/${day.toString().padStart(2, '0')}`;
+}
+
+// 建立甘特圖週數軸（顯示週數+日期）
+function createWeekAxis(){
+    let container = document.getElementById("ganttContainer");
+    container.style.width = (weekWidth * maxWeeks) + "px";
+
+    // 清空現有標籤
+    container.innerHTML = "";
+
+    for(let i=1;i<=maxWeeks;i++){
+        const weekDate = getWeekDate(i);
+        const formattedDate = formatTaiwanDate(weekDate);
+        
+        let label = document.createElement("div");
+        label.className = "week-label";
+        label.style.left = ((i-1)*weekWidth) + "px";
+        label.style.width = weekWidth + "px";
+        // 顯示週數和日期
+        label.innerHTML = `第${i}週<br/>${formattedDate}`;
+        container.appendChild(label);
+    }
+}
+
+// 監聽學期開始日期變更，重新生成時間軸
+document.getElementById("semesterStartDate").addEventListener("change", function() {
+    createWeekAxis();
+    // 更新現有任務的日期顯示
+    updateTaskDates();
+    autoSaveTempData(); // 變更日期後自動儲存
+});
+
+// 更新所有任務的日期資訊
+function updateTaskDates() {
+    // 更新任務列表表格
+    const taskTable = document.getElementById("taskTable");
+    // 跳過表頭
+    for(let i = 1; i < taskTable.rows.length; i++) {
+        const row = taskTable.rows[i];
+        const startWeek = parseInt(row.cells[2].innerText);
+        const duration = parseInt(row.cells[3].innerText);
+        
+        const startDate = getWeekDate(startWeek);
+        const endWeek = startWeek + duration - 1;
+        const endDate = getWeekDate(endWeek + 1); // 結束週的下一周第一天（即結束日為當週最後一天）
+        
+        // 更新表格中的日期
+        row.cells[5].innerText = formatTaiwanDate(startDate);
+        row.cells[6].innerText = formatTaiwanDate(endDate);
+    }
+    
+    // 更新甘特圖任務條的日期標籤
+    const taskBars = document.querySelectorAll(".task-bar");
+    taskBars.forEach((bar, index) => {
+        if(ganttTasks[index]) {
+            const task = ganttTasks[index];
+            const startDate = getWeekDate(task.start);
+            const endWeek = task.start + task.duration - 1;
+            const endDate = getWeekDate(endWeek + 1);
+            
+            const startDateFormatted = formatTaiwanDate(startDate);
+            const endDateFormatted = formatTaiwanDate(endDate);
+            
+            // 重新組裝任務條內容
+            const taskName = task.name;
+            const responsible = task.responsible;
+            bar.innerHTML = `${taskName} <span class="responsible-tag">${responsible}</span> <span class="date-tag">${startDateFormatted}-${endDateFormatted}</span>`;
+            
+            // 更新ganttTasks中的日期
+            ganttTasks[index].startDate = startDateFormatted;
+            ganttTasks[index].endDate = endDateFormatted;
+        }
+    });
+}
+
+// 新增工作分配成員
+function addMember(){
+    let memberName = document.getElementById("member").value.trim();
+    let workContent = document.getElementById("work").value.trim();
+    
+    if(!memberName || !workContent){
+        alert("請填寫完整的成員姓名與負責工作！");
+        return;
+    }
+
+    let table = document.getElementById("memberTable");
+    let row = table.insertRow();
+    row.insertCell(0).innerHTML = memberName;
+    row.insertCell(1).innerHTML = workContent;
+
+    // 清空輸入框
+    document.getElementById("member").value = "";
+    document.getElementById("work").value = "";
+    
+    autoSaveTempData(); // 新增後自動儲存
+}
+
+// 清空工作分配表
+function clearMemberTable(){
+    let table = document.getElementById("memberTable");
+    // 保留表頭，刪除所有資料列
+    while(table.rows.length > 1){
+        table.deleteRow(1);
+    }
+    
+    autoSaveTempData(); // 清空後自動儲存
+}
+
+// 新增預算項目
+function addBudget(){
+    let itemName = document.getElementById("item").value.trim();
+    let amt = parseInt(document.getElementById("amount").value);
+    
+    if(!itemName || isNaN(amt) || amt < 0){
+        alert("請填寫有效的預算項目與金額（金額需為大於等於0的數字）！");
+        return;
+    }
+
+    totalBudget += amt;
+    document.getElementById("totalBudget").innerText = totalBudget;
+    document.getElementById("budgetTotal").value = totalBudget;
+
+    let table = document.getElementById("budgetTable");
+    let row = table.insertRow();
+    row.insertCell(0).innerHTML = itemName;
+    row.insertCell(1).innerHTML = amt.toLocaleString(); // 加入千分位
+
+    // 清空輸入框
+    document.getElementById("item").value = "";
+    document.getElementById("amount").value = "";
+    
+    autoSaveTempData(); // 新增後自動儲存
+}
+
+// 清空預算表
+function clearBudgetTable(){
+    let table = document.getElementById("budgetTable");
+    while(table.rows.length > 1){
+        table.deleteRow(1);
+    }
+    totalBudget = 0;
+    document.getElementById("totalBudget").innerText = 0;
+    document.getElementById("budgetTotal").value = "";
+    
+    autoSaveTempData(); // 清空後自動儲存
+}
+
+// 新增甘特圖任務（包含負責人與日期）
+function addTask(){
+    let name = document.getElementById("taskName").value.trim();
+    let responsible = document.getElementById("taskResponsible").value.trim();
+    let start = parseInt(document.getElementById("startWeek").value);
+    let dur = parseInt(document.getElementById("duration").value);
+    
+    // 驗證輸入
+    if(!name || !responsible || isNaN(start) || isNaN(dur) || start < 1 || start > maxWeeks || dur < 1 || dur > maxWeeks){
+        alert(`請填寫完整的任務資訊！
+- 任務名稱與負責人為必填
+- 開始週次與持續週數需為1-${maxWeeks}之間的數字`);
+        return;
+    }
+
+    // 計算結束週次
+    let endWeek = start + dur - 1;
+    
+    // 計算日期
+    const startDate = getWeekDate(start);
+    const endDate = getWeekDate(endWeek + 1); // 結束週的下一周第一天（即結束日為當週最後一天）
+    
+    // 格式化日期
+    const startDateFormatted = formatTaiwanDate(startDate);
+    const endDateFormatted = formatTaiwanDate(endDate);
+    
+    // 儲存任務資訊
+    let task = {
+        name: name,
+        responsible: responsible,
+        start: start,
+        duration: dur,
+        end: endWeek,
+        startDate: startDateFormatted,
+        endDate: endDateFormatted
+    };
+    ganttTasks.push(task);
+
+    // 建立甘特圖任務條
+    let bar = document.createElement("div");
+    bar.className = "task-bar";
+    bar.style.left = ((start-1)*weekWidth) + "px";
+    bar.style.top = (40 + taskCount*35) + "px";
+    bar.style.width = (dur*weekWidth) + "px";
+    // 顯示任務名稱、負責人、日期範圍
+    bar.innerHTML = `${name} <span class="responsible-tag">${responsible}</span> <span class="date-tag">${startDateFormatted}-${endDateFormatted}</span>`;
+
+    document.getElementById("ganttContainer").appendChild(bar);
+    
+    // 新增到任務列表表格
+    let taskTable = document.getElementById("taskTable");
+    let row = taskTable.insertRow();
+    row.insertCell(0).innerText = name;
+    row.insertCell(1).innerText = responsible;
+    row.insertCell(2).innerText = start;
+    row.insertCell(3).innerText = dur;
+    row.insertCell(4).innerText = endWeek;
+    row.insertCell(5).innerText = startDateFormatted;
+    row.insertCell(6).innerText = endDateFormatted;
+
+    taskCount++;
+
+    // 清空輸入框
+    document.getElementById("taskName").value = "";
+    document.getElementById("taskResponsible").value = "";
+    document.getElementById("startWeek").value = "";
+    document.getElementById("duration").value = "";
+    
+    autoSaveTempData(); // 新增後自動儲存
+}
+
+// 清空甘特圖（包含任務列表）
+function clearGantt(){
+    let container = document.getElementById("ganttContainer");
+    // 重新建立時間軸（清空並重建）
+    createWeekAxis();
+    
+    // 清空任務列表表格
+    let taskTable = document.getElementById("taskTable");
+    while(taskTable.rows.length > 1){
+        taskTable.deleteRow(1);
+    }
+    
+    // 重置變數
+    taskCount = 0;
+    ganttTasks = [];
+    
+    autoSaveTempData(); // 清空後自動儲存
+}
+
+// 表單驗證
+function validateForm(){
+    // 驗證封面必填資訊
+    let coverFields = ["coverTitle", "coverName", "coverDept", "coverId"];
+    for(let f of coverFields){
+        if(document.getElementById(f).value.trim() === ""){
+            document.getElementById("warningMsg").innerText = "⚠ 封面資訊尚未填寫完整（計畫名稱、姓名、系級、學號為必填）！";
+            return false;
+        }
+    }
+
+    // 驗證基本架構必填欄位
+    let fields = ["title","what","why","who","where","when","how","effect"];
+    for(let f of fields){
+        if(document.getElementById(f).value.trim() === ""){
+            document.getElementById("warningMsg").innerText = "⚠ 尚有基本架構欄位未填寫完整，請檢查！";
+            return false;
+        }
+    }
+
+    // 驗證預算
+    if(totalBudget === 0){
+        document.getElementById("warningMsg").innerText = "⚠ 尚未填寫經費預算項目！";
+        return false;
+    }
+
+    // 驗證工作分配表（至少一筆）
+    if(document.getElementById("memberTable").rows.length <= 1){
+        document.getElementById("warningMsg").innerText = "⚠ 尚未填寫工作分配表！";
+        return false;
+    }
+
+    // 驗證甘特圖（至少一筆任務）
+    if(taskCount === 0){
+        document.getElementById("warningMsg").innerText = "⚠ 尚未新增甘特圖任務！";
+        return false;
+    }
+
+    document.getElementById("warningMsg").innerText = "";
+    return true;
+}
+
+// 匯出 Word 檔（包含日期資訊）
+async function exportWord(){
+    // 表單驗證
+    if(!validateForm()) return;
+
+    try {
+        // 將甘特圖轉為圖片
+        const canvas = await html2canvas(document.getElementById("ganttContainer"), {
+            scale: 2, // 提高解析度
+            useCORS: true,
+            logging: false
+        });
+        const imgData = canvas.toDataURL("image/png");
+
+        // 獲取封面資訊
+        const coverTitle = document.getElementById("coverTitle").value.trim();
+        const coverName = document.getElementById("coverName").value.trim();
+        const coverDept = document.getElementById("coverDept").value.trim();
+        const coverId = document.getElementById("coverId").value.trim();
+        const coverTeacher = document.getElementById("coverTeacher").value.trim() || "無";
+        const coverDate = document.getElementById("coverDate").value.trim() 
+            ? new Date(document.getElementById("coverDate").value).toLocaleDateString("zh-TW") 
+            : new Date().toLocaleDateString("zh-TW");
+
+        // 組裝甘特圖任務列表HTML（包含日期）
+        let taskTableHtml = "<table><tr><th>任務名稱</th><th>負責人</th><th>開始週次</th><th>持續週數</th><th>結束週次</th><th>開始日期</th><th>結束日期</th></tr>";
+        ganttTasks.forEach(task => {
+            taskTableHtml += `<tr>
+                <td>${task.name}</td>
+                <td>${task.responsible}</td>
+                <td>${task.start}</td>
+                <td>${task.duration}</td>
+                <td>${task.end}</td>
+                <td>${task.startDate}</td>
+                <td>${task.endDate}</td>
+            </tr>`;
+        });
+        taskTableHtml += "</table>";
+
+        // 組裝 Word 內容（移除英文標籤）
+        let content = `
+        <html>
+        <head>
+            <meta charset="UTF-8">
+            <style>
+                body {font-family:"Microsoft JhengHei", sans-serif; line-height:1.6;}
+                /* 封面樣式 */
+                .cover-page {
+                    text-align: center;
+                    padding: 100px 0;
+                    page-break-after: always; /* 封面單獨一頁 */
+                }
+                .cover-page h1 {
+                    font-size: 2.5em;
+                    color: #007acc;
+                    margin-bottom: 50px;
+                    border: none;
+                    padding-bottom: 0;
+                }
+                .cover-info-box {
+                    margin: 20px auto;
+                    max-width: 600px;
+                    text-align: left;
+                    font-size: 1.2em;
+                }
+                .cover-info-box p {
+                    margin: 15px 0;
+                    display: flex;
+                    justify-content: space-between;
+                    border-bottom: 1px dashed #ccc;
+                    padding-bottom: 5px;
+                }
+                .cover-info-box .label {
+                    font-weight: bold;
+                    color: #2c3e50;
+                }
+                /* 內頁樣式 */
+                h1 {text-align:center; color:#007acc; border-bottom:3px solid #eee; padding-bottom:10px;}
+                h2 {color:#005fa3; margin-top:20px; border-left:5px solid #007acc; padding-left:10px;}
+                h3 {color:#333; margin-top:15px;}
+                table {border-collapse:collapse; width:100%; margin:10px 0;}
+                table, th, td {border:1px solid #333; padding:8px;}
+                th {background:#f0f0f0; text-align:center;}
+                p {margin:8px 0;}
+                .total-budget {color:#d32f2f; font-weight:bold; font-size:1.1em;}
+                .responsible-tag {
+                    background: #e8f5e9;
+                    padding: 2px 4px;
+                    border-radius: 3px;
+                    font-size: 0.9em;
+                    color: #2e7d32;
+                }
+                .date-tag {
+                    font-size:0.9em;
+                    color:#666;
+                }
+            </style>
+        </head>
+        <body>
+            <!-- 封面頁 -->
+            <div class="cover-page">
+                <h1>${coverTitle}</h1>
+                <div class="cover-info-box">
+                    <p><span class="label">姓　　名：</span><span>${coverName}</span></p>
+                    <p><span class="label">系　　級：</span><span>${coverDept}</span></p>
+                    <p><span class="label">學　　號：</span><span>${coverId}</span></p>
+                    <p><span class="label">指導老師：</span><span>${coverTeacher}</span></p>
+                    <p><span class="label">提交日期：</span><span>${coverDate}</span></p>
+                </div>
+            </div>
+
+            <!-- 內頁內容 -->
+            <h1>${document.getElementById("title").value}</h1>
+
+            <h2>一、企畫架構</h2>
+            <p><b>1. 企畫目的與內容：</b><br>${document.getElementById("what").value}</p>
+            <p><b>2. 企畫緣由與背景：</b><br>${document.getElementById("why").value}</p>
+            <p><b>3. 目標對象與參與人員：</b><br>${document.getElementById("who").value}</p>
+            <p><b>4. 執行地點：</b><br>${document.getElementById("where").value}</p>
+            <p><b>5. 執行時間與期程：</b><br>${document.getElementById("when").value}</p>
+            <p><b>6. 執行方式與策略：</b><br>${document.getElementById("how").value}</p>
+            <p><b>7. 預算總額：</b>${document.getElementById("budgetTotal").value} 元</p>
+            <p><b>8. 預期效益與成果：</b><br>${document.getElementById("effect").value}</p>
+
+            <h2>二、工作分配表</h2>
+            ${document.getElementById("memberTable").outerHTML}
+
+            <h2>三、經費預算表</h2>
+            ${document.getElementById("budgetTable").outerHTML}
+            <p class="total-budget">預算總額：${totalBudget.toLocaleString()} 元</p>
+
+            <h2>四、工作進度規劃</h2>
+            <h3>4.1 任務明細表（含日期）</h3>
+            ${taskTableHtml}
+            
+            <h3>4.2 工作進度表（甘特圖）</h3>
+            <img src="${imgData}" width="100%" alt="甘特圖">
+        </body>
+        </html>
+        `;
+
+        // 建立 Word 檔案並下載
+        let blob = new Blob(['\ufeff', content], {type: 'application/msword'});
+        let url = URL.createObjectURL(blob);
+        let a = document.createElement("a");
+        a.href = url;
+        a.download = `${coverTitle}_${coverName}_企畫書.doc`;
+        document.body.appendChild(a);
+        a.click();
+        
+        // 清理
+        setTimeout(() => {
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }, 100);
+
+        alert("✅ 企畫書已成功匯出為 Word 檔！");
+
+    } catch (error) {
+        document.getElementById("warningMsg").innerText = "⚠ 匯出失敗：" + error.message;
+        console.error("匯出錯誤：", error);
+    }
+}
+</script>
+
+</body>
+</html>
